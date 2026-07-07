@@ -1,0 +1,2478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Rally — Run your crew, your way</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<style>
+  html,body{margin:0;padding:0;background:#FAF6EF;}
+  #root{min-height:100vh;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const {
+  useState,
+  useRef,
+  useEffect,
+  useMemo,
+  useCallback
+} = React;
+
+/* ─── Lightweight icon set (replaces lucide-react — zero build step needed) ─── */
+function mkIcon(inner) {
+  return function Icon({
+    size = 16,
+    color = "currentColor",
+    className,
+    style,
+    strokeWidth = 2
+  }) {
+    return React.createElement("svg", {
+      width: size,
+      height: size,
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: color,
+      strokeWidth,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      className,
+      style,
+      dangerouslySetInnerHTML: {
+        __html: inner
+      }
+    });
+  };
+}
+const LayoutGrid = mkIcon('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>');
+const Wallet = mkIcon('<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>');
+const CalendarDays = mkIcon('<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>');
+const Megaphone = mkIcon('<path d="M3 11l18-5v12L3 13v-2z"/><path d="M7 13v5a2 2 0 0 0 2 2h1v-6"/>');
+const Boxes = mkIcon('<path d="M2.5 7 12 2l9.5 5-9.5 5-9.5-5z"/><path d="M2.5 7v10l9.5 5 9.5-5V7"/><line x1="12" y1="12" x2="12" y2="22"/>');
+const SettingsIcon = mkIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>');
+const LogOut = mkIcon('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>');
+const Plus = mkIcon('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>');
+const X = mkIcon('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>');
+const Trash2 = mkIcon('<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>');
+const TrendingUp = mkIcon('<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>');
+const TrendingDown = mkIcon('<polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/>');
+const AlertTriangle = mkIcon('<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>');
+const CheckCircle2 = mkIcon('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>');
+const Circle = mkIcon('<circle cx="12" cy="12" r="10"/>');
+const Users = mkIcon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>');
+const Bell = mkIcon('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>');
+const ChevronRight = mkIcon('<polyline points="9 18 15 12 9 6"/>');
+const Pin = mkIcon('<line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14l-1.5-1.5C16.5 14.5 16 13 16 11V7a4 4 0 0 0-8 0v4c0 2-.5 3.5-1.5 4.5z"/>');
+const Loader2 = mkIcon('<path d="M21 12a9 9 0 1 1-6.219-8.56"/>');
+const Copy = mkIcon('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>');
+const Check = mkIcon('<polyline points="20 6 9 17 4 12"/>');
+const UserPlus = mkIcon('<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>');
+const KeyRound = mkIcon('<path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>');
+
+/* ─── Charts (replace recharts — plain SVG, no dependency) ─────────────────── */
+function AreaFlow({
+  data,
+  dataKey = "balance",
+  color = "#2F5D50",
+  height = 200
+}) {
+  if (!data || data.length < 2) return null;
+  const w = 600,
+    pad = 8;
+  const values = data.map(d => d[dataKey]);
+  const max = Math.max(...values),
+    min = Math.min(...values);
+  const range = max - min || 1;
+  const x = i => i / (data.length - 1) * (w - pad * 2) + pad;
+  const y = v => height - pad - (v - min) / range * (height - pad * 2);
+  const linePts = values.map((v, i) => `${x(i)},${y(v)}`).join(" L ");
+  const areaPath = `M ${x(0)},${height - pad} L ${linePts.replace(/^/, "")} L ${x(values.length - 1)},${height - pad} Z`;
+  const gid = "areaFillGrad";
+  return /*#__PURE__*/React.createElement("svg", {
+    width: "100%",
+    height: height,
+    viewBox: `0 0 ${w} ${height}`,
+    preserveAspectRatio: "none"
+  }, /*#__PURE__*/React.createElement("defs", null, /*#__PURE__*/React.createElement("linearGradient", {
+    id: gid,
+    x1: "0",
+    y1: "0",
+    x2: "0",
+    y2: "1"
+  }, /*#__PURE__*/React.createElement("stop", {
+    offset: "0%",
+    stopColor: color,
+    stopOpacity: "0.35"
+  }), /*#__PURE__*/React.createElement("stop", {
+    offset: "100%",
+    stopColor: color,
+    stopOpacity: "0.02"
+  }))), /*#__PURE__*/React.createElement("path", {
+    d: `M ${x(0)},${y(values[0])} L ${linePts}`,
+    fill: "none",
+    stroke: color,
+    strokeWidth: "2.5",
+    strokeLinecap: "round",
+    strokeLinejoin: "round"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: areaPath,
+    fill: `url(#${gid})`,
+    stroke: "none"
+  }));
+}
+function Donut({
+  data,
+  colors,
+  size = 170,
+  thickness = 22
+}) {
+  if (!data || data.length === 0) return null;
+  const total = data.reduce((s, d) => s + d.value, 0) || 1;
+  const r = (size - thickness) / 2;
+  const cx = size / 2,
+    cy = size / 2;
+  const circumference = 2 * Math.PI * r;
+  let acc = 0;
+  return /*#__PURE__*/React.createElement("svg", {
+    width: size,
+    height: size,
+    viewBox: `0 0 ${size} ${size}`,
+    style: {
+      transform: "rotate(-90deg)"
+    }
+  }, /*#__PURE__*/React.createElement("circle", {
+    cx: cx,
+    cy: cy,
+    r: r,
+    fill: "none",
+    stroke: "#F0ECE1",
+    strokeWidth: thickness
+  }), data.map((d, i) => {
+    const pct = d.value / total;
+    const dash = pct * circumference;
+    const offset = -acc * circumference;
+    acc += pct;
+    return /*#__PURE__*/React.createElement("circle", {
+      key: i,
+      cx: cx,
+      cy: cy,
+      r: r,
+      fill: "none",
+      stroke: colors[i % colors.length],
+      strokeWidth: thickness,
+      strokeDasharray: `${dash} ${circumference - dash}`,
+      strokeDashoffset: offset
+    });
+  }));
+}
+
+/* ─── Global CSS — "community corkboard" identity ───────────────────────────
+   Paper background, forest-green primary, amber pin accents, a warm mono for
+   numbers. Cards read as index cards pinned to a board — the one signature
+   motif carried consistently instead of scattered decoration. ─────────────── */
+const CSS = `
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Public Sans',sans-serif;background:#FAF6EF;color:#21281F}
+.d{font-family:'Fraunces',serif}
+.m{font-family:'IBM Plex Mono',monospace}
+.card{background:#FFFDF8;border:1px solid #E4DFD3;border-radius:14px;position:relative}
+.pin{position:absolute;top:-7px;left:18px;width:14px;height:14px;border-radius:50%;background:#D98E3F;box-shadow:0 2px 4px rgba(33,40,31,.25);transform:rotate(-8deg)}
+.pin.forest{background:#2F5D50}
+.pin.brick{background:#B5453A}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+::placeholder{color:#A6A091}
+.tab{border:none;background:transparent;padding:10px 16px;border-radius:10px 10px 0 0;font-size:13px;font-weight:600;color:#7A7566;display:flex;align-items:center;gap:7px;position:relative}
+.tab.active{background:#FFFDF8;color:#2F5D50;border:1px solid #E4DFD3;border-bottom:1px solid #FFFDF8;top:1px}
+.btn-primary{background:#2F5D50;color:#fff;border:none;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:7px}
+.btn-primary:hover{background:#254B41}
+.btn-ghost{background:#fff;color:#21281F;border:1px solid #E4DFD3;border-radius:10px;padding:9px 16px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px}
+.btn-ghost:hover{background:#F4F0E7}
+.field{width:100%;border:1px solid #E4DFD3;background:#fff;border-radius:9px;padding:10px 12px;font-size:14px;color:#21281F}
+.field:focus{outline:2px solid #2F5D50;outline-offset:1px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin .75s linear infinite}
+`;
+
+/* ─── API client — talks to the real Express + database backend ─────────────
+   Passwords go to the server and are hashed there with bcrypt; nothing
+   password-related happens client-side. Sessions are an httpOnly cookie set
+   by the server, so this file never touches the token directly. ──────────── */
+async function apiCall(path, options = {}) {
+  const res = await fetch(path, {
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    ...options
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch (_) {}
+  if (!res.ok) throw new Error(data?.error || "Something went wrong. Please try again.");
+  return data;
+}
+async function apiSignupCreate(name, email, password, orgName, orgType) {
+  return apiCall("/api/signup", {
+    method: "POST",
+    body: JSON.stringify({
+      mode: "create",
+      name,
+      email,
+      password,
+      orgName,
+      orgType
+    })
+  });
+}
+async function apiSignupJoin(name, email, password, code) {
+  return apiCall("/api/signup", {
+    method: "POST",
+    body: JSON.stringify({
+      mode: "join",
+      name,
+      email,
+      password,
+      code
+    })
+  });
+}
+async function apiLogin(email, password) {
+  return apiCall("/api/login", {
+    method: "POST",
+    body: JSON.stringify({
+      email,
+      password
+    })
+  });
+}
+async function apiLogout() {
+  try {
+    await apiCall("/api/logout", {
+      method: "POST"
+    });
+  } catch (_) {}
+}
+async function apiMe() {
+  try {
+    return await apiCall("/api/me");
+  } catch (_) {
+    return null;
+  }
+}
+async function apiUpdateOrg(org) {
+  try {
+    await apiCall("/api/org", {
+      method: "PATCH",
+      body: JSON.stringify(org)
+    });
+  } catch (_) {}
+}
+async function apiUpdateData(data) {
+  try {
+    await apiCall("/api/data", {
+      method: "PATCH",
+      body: JSON.stringify(data)
+    });
+  } catch (_) {}
+}
+function uid(prefix) {
+  return `${prefix}_${Date.now()}_${Math.floor(Math.random() * 9999)}`;
+}
+function todayISO() {
+  return new Date().toISOString().split("T")[0];
+}
+function fmtMoney(n) {
+  return `$${Math.abs(n).toFixed(2)}`;
+}
+function fmtDate(iso) {
+  const d = new Date(iso + "T00:00:00");
+  return d.toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric"
+  });
+}
+const ORG_TYPES = [{
+  id: "nonprofit",
+  label: "Nonprofit"
+}, {
+  id: "business",
+  label: "Small business"
+}, {
+  id: "franchise",
+  label: "Franchise"
+}, {
+  id: "corporation",
+  label: "Corporation"
+}, {
+  id: "startup",
+  label: "Startup"
+}, {
+  id: "school",
+  label: "School / educational group"
+}, {
+  id: "community",
+  label: "Community or civic group"
+}, {
+  id: "faith",
+  label: "Faith-based organization"
+}, {
+  id: "government",
+  label: "Government / municipal"
+}, {
+  id: "individual",
+  label: "Individual / personal"
+}];
+function orgTypeLabel(id) {
+  return ORG_TYPES.find(t => t.id === id)?.label || "Organization";
+}
+const emptyOrgData = () => ({
+  transactions: [],
+  limits: [],
+  members: [],
+  shifts: [],
+  announcements: [],
+  inventory: []
+});
+
+/* ─── Auth Gate ──────────────────────────────────────────────────────────── */
+function AuthGate({
+  onSuccess
+}) {
+  const [view, setView] = useState("login");
+  const [groupMode, setGroupMode] = useState("create"); // "create" | "join"
+  const [err, setErr] = useState("");
+  const [loading, setLoading] = useState(false);
+  const nameRef = useRef(),
+    orgRef = useRef(),
+    emailRef = useRef(),
+    pwRef = useRef(),
+    pw2Ref = useRef(),
+    codeRef = useRef();
+  const [orgType, setOrgType] = useState("nonprofit");
+  function switchView() {
+    setView(v => v === "login" ? "signup" : "login");
+    setErr("");
+  }
+  function continueAsGuest() {
+    onSuccess({
+      name: "Guest",
+      email: null,
+      guest: true,
+      groupCode: null
+    }, {
+      code: null,
+      name: "My Organization",
+      type: "nonprofit",
+      data: emptyOrgData()
+    });
+  }
+  async function submit() {
+    const name = nameRef.current?.value.trim();
+    const email = emailRef.current.value.trim().toLowerCase();
+    const pw = pwRef.current.value;
+    const pw2 = pw2Ref.current?.value;
+    if (!email || !pw) {
+      setErr("Please enter your email and password.");
+      return;
+    }
+    if (view === "signup") {
+      if (!name) {
+        setErr("Please enter your name.");
+        return;
+      }
+      if (pw.length < 8) {
+        setErr("Password must be at least 8 characters.");
+        return;
+      }
+      if (pw !== pw2) {
+        setErr("Passwords don't match.");
+        return;
+      }
+      if (groupMode === "join" && !codeRef.current.value.trim()) {
+        setErr("Enter the code someone gave you to join their group.");
+        return;
+      }
+    }
+    setLoading(true);
+    try {
+      if (view === "signup") {
+        let result;
+        if (groupMode === "join") {
+          const code = codeRef.current.value.trim().toUpperCase();
+          result = await apiSignupJoin(name, email, pw, code);
+        } else {
+          const orgName = orgRef.current.value.trim() || "My Organization";
+          result = await apiSignupCreate(name, email, pw, orgName, orgType);
+        }
+        setLoading(false);
+        onSuccess(result.user, result.group);
+      } else {
+        const result = await apiLogin(email, pw);
+        setLoading(false);
+        onSuccess(result.user, result.group);
+      }
+    } catch (e) {
+      setErr(e.message || "Something went wrong. Please try again.");
+      setLoading(false);
+    }
+  }
+  function field(ref, placeholder, type = "text", extra = {}) {
+    return /*#__PURE__*/React.createElement("input", {
+      ref: ref,
+      type: type,
+      placeholder: placeholder,
+      className: "field",
+      style: {
+        marginBottom: 10
+      },
+      onKeyDown: e => {
+        if (e.key === "Enter") submit();
+      },
+      ...extra
+    });
+  }
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      minHeight: "100vh",
+      display: "flex"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      background: "linear-gradient(160deg,#2F5D50,#21382F)",
+      color: "#fff",
+      padding: "60px 50px",
+      display: "flex",
+      flexDirection: "column",
+      justifyContent: "space-between"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      marginBottom: 40
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 34,
+      height: 34,
+      borderRadius: 9,
+      background: "#D98E3F",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, /*#__PURE__*/React.createElement(Pin, {
+    size: 18,
+    color: "#21281F"
+  })), /*#__PURE__*/React.createElement("span", {
+    className: "d",
+    style: {
+      fontSize: 22,
+      fontWeight: 700
+    }
+  }, "Rally")), /*#__PURE__*/React.createElement("h1", {
+    className: "d",
+    style: {
+      fontSize: 40,
+      fontWeight: 600,
+      lineHeight: 1.25,
+      maxWidth: 460
+    }
+  }, "Run the whole crew from one board."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      marginTop: 16,
+      fontSize: 15,
+      opacity: .85,
+      maxWidth: 420,
+      lineHeight: 1.6
+    }
+  }, "Shifts, spending, stock, and announcements — the everyday stuff nonprofits, small businesses, and individuals actually need to check every week.")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 28,
+      flexWrap: "wrap",
+      fontSize: 13,
+      opacity: .8
+    }
+  }, /*#__PURE__*/React.createElement("span", null, "📋 Scheduling"), /*#__PURE__*/React.createElement("span", null, "💵 Spending & goals"), /*#__PURE__*/React.createElement("span", null, "📦 Inventory"), /*#__PURE__*/React.createElement("span", null, "📣 Announcements"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 30,
+      overflowY: "auto"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: "100%",
+      maxWidth: 380,
+      padding: "30px 0"
+    }
+  }, /*#__PURE__*/React.createElement("h2", {
+    className: "d",
+    style: {
+      fontSize: 26,
+      fontWeight: 700,
+      marginBottom: 4
+    }
+  }, view === "login" ? "Welcome back" : "Set up your board"), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      color: "#7A7566",
+      marginBottom: 22
+    }
+  }, view === "login" ? "Sign in to pick up where you left off." : "Takes about a minute."), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#F7E4E1",
+      color: "#B5453A",
+      padding: "10px 12px",
+      borderRadius: 9,
+      fontSize: 13,
+      marginBottom: 14
+    }
+  }, err), view === "signup" && field(nameRef, "Your name"), field(emailRef, "Email"), field(pwRef, view === "signup" ? "Password (at least 8 characters)" : "Password", "password"), view === "signup" && field(pw2Ref, "Re-enter your password", "password"), view === "signup" && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 4,
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setGroupMode("create"),
+    className: groupMode === "create" ? "btn-primary" : "btn-ghost",
+    style: {
+      flex: 1,
+      justifyContent: "center",
+      fontSize: 12
+    }
+  }, /*#__PURE__*/React.createElement(UserPlus, {
+    size: 13
+  }), " Create a group"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setGroupMode("join"),
+    className: groupMode === "join" ? "btn-primary" : "btn-ghost",
+    style: {
+      flex: 1,
+      justifyContent: "center",
+      fontSize: 12
+    }
+  }, /*#__PURE__*/React.createElement(KeyRound, {
+    size: 13
+  }), " Join with a code")), groupMode === "create" ? /*#__PURE__*/React.createElement(React.Fragment, null, field(orgRef, "Organization or team name"), /*#__PURE__*/React.createElement("select", {
+    className: "field",
+    value: orgType,
+    onChange: e => setOrgType(e.target.value),
+    style: {
+      marginBottom: 4
+    }
+  }, ORG_TYPES.map(t => /*#__PURE__*/React.createElement("option", {
+    key: t.id,
+    value: t.id
+  }, t.label))), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "#A6A091",
+      marginTop: 6
+    }
+  }, "You'll get a code afterward to invite your team.")) : /*#__PURE__*/React.createElement(React.Fragment, null, field(codeRef, "6-character group code", "text", {
+    style: {
+      textTransform: "uppercase",
+      letterSpacing: 2,
+      fontWeight: 700,
+      marginBottom: 4
+    },
+    maxLength: 6
+  }), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "#A6A091",
+      marginTop: 6
+    }
+  }, "Ask whoever set up your organization's board for this code."))), /*#__PURE__*/React.createElement("button", {
+    onClick: submit,
+    disabled: loading,
+    className: "btn-primary",
+    style: {
+      width: "100%",
+      justifyContent: "center",
+      padding: "12px",
+      marginTop: 4
+    }
+  }, loading ? /*#__PURE__*/React.createElement(Loader2, {
+    size: 16,
+    className: "spin"
+  }) : view === "login" ? "Sign in" : "Create account"), /*#__PURE__*/React.createElement("p", {
+    style: {
+      textAlign: "center",
+      fontSize: 12,
+      color: "#7A7566",
+      marginTop: 18
+    }
+  }, view === "login" ? "New here? " : "Already have an account? ", /*#__PURE__*/React.createElement("button", {
+    onClick: switchView,
+    style: {
+      color: "#2F5D50",
+      fontWeight: 700,
+      fontSize: 12,
+      background: "none",
+      border: "none"
+    }
+  }, view === "login" ? "Set up your board" : "Sign in instead")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      margin: "18px 0 14px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      height: 1,
+      background: "#E4DFD3"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: "#A6A091"
+    }
+  }, "or"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      height: 1,
+      background: "#E4DFD3"
+    }
+  })), /*#__PURE__*/React.createElement("button", {
+    onClick: continueAsGuest,
+    className: "btn-ghost",
+    style: {
+      width: "100%",
+      justifyContent: "center",
+      padding: "11px"
+    }
+  }, "Continue without an account"), /*#__PURE__*/React.createElement("p", {
+    style: {
+      textAlign: "center",
+      fontSize: 11,
+      color: "#A6A091",
+      marginTop: 10,
+      lineHeight: 1.5
+    }
+  }, "Look around freely — guest sessions aren't saved."))));
+}
+
+/* ─── Pinned card wrapper (the signature motif) ─────────────────────────── */
+function Pinned({
+  color = "amber",
+  children,
+  style
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    className: "card",
+    style: {
+      padding: 18,
+      ...style
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: `pin ${color === "amber" ? "" : color}`
+  }), children);
+}
+function Empty({
+  label
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      padding: "36px 12px",
+      color: "#A6A091",
+      fontSize: 13
+    }
+  }, label);
+}
+
+/* ─── Dashboard ──────────────────────────────────────────────────────────── */
+function Dashboard({
+  data,
+  org,
+  setTab
+}) {
+  const balance = useMemo(() => {
+    const income = data.transactions.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
+    const expense = data.transactions.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+    return income - expense;
+  }, [data.transactions]);
+  const upcomingShifts = useMemo(() => {
+    const today = todayISO();
+    return data.shifts.filter(s => s.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  }, [data.shifts]);
+  const lowStock = useMemo(() => data.inventory.filter(i => i.stock <= i.lowThreshold), [data.inventory]);
+  const latestAnnouncement = data.announcements[0];
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      color: "#7A7566"
+    }
+  }, orgTypeLabel(org.type)), /*#__PURE__*/React.createElement("h1", {
+    className: "d",
+    style: {
+      fontSize: 28,
+      fontWeight: 700
+    }
+  }, org.name)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
+      gap: 14
+    }
+  }, /*#__PURE__*/React.createElement(Pinned, {
+    color: "forest"
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "#7A7566",
+      marginBottom: 6
+    }
+  }, "Current balance"), /*#__PURE__*/React.createElement("p", {
+    className: "m",
+    style: {
+      fontSize: 26,
+      fontWeight: 600,
+      color: balance >= 0 ? "#2F5D50" : "#B5453A"
+    }
+  }, balance < 0 ? "-" : "", fmtMoney(balance))), /*#__PURE__*/React.createElement(Pinned, {
+    onClick: () => setTab("schedule"),
+    style: {
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "#7A7566",
+      marginBottom: 6
+    }
+  }, "Upcoming shifts"), /*#__PURE__*/React.createElement("p", {
+    className: "m",
+    style: {
+      fontSize: 26,
+      fontWeight: 600
+    }
+  }, upcomingShifts.length)), /*#__PURE__*/React.createElement(Pinned, {
+    color: lowStock.length ? "brick" : "amber",
+    onClick: () => setTab("inventory"),
+    style: {
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "#7A7566",
+      marginBottom: 6
+    }
+  }, "Low-stock items"), /*#__PURE__*/React.createElement("p", {
+    className: "m",
+    style: {
+      fontSize: 26,
+      fontWeight: 600,
+      color: lowStock.length ? "#B5453A" : "#21281F"
+    }
+  }, lowStock.length)), /*#__PURE__*/React.createElement(Pinned, {
+    onClick: () => setTab("announcements"),
+    style: {
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "#7A7566",
+      marginBottom: 6
+    }
+  }, "Announcements"), /*#__PURE__*/React.createElement("p", {
+    className: "m",
+    style: {
+      fontSize: 26,
+      fontWeight: 600
+    }
+  }, data.announcements.length))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1.3fr 1fr",
+      gap: 16
+    }
+  }, /*#__PURE__*/React.createElement(Pinned, null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 14,
+      marginBottom: 12
+    }
+  }, "Next up"), upcomingShifts.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+    label: "No upcoming shifts posted yet."
+  }) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 10
+    }
+  }, upcomingShifts.map(s => /*#__PURE__*/React.createElement("div", {
+    key: s.id,
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      padding: "10px 0",
+      borderBottom: "1px solid #F0ECE1"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 14,
+      fontWeight: 600
+    }
+  }, s.title), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "#7A7566"
+    }
+  }, fmtDate(s.date), " · ", s.time)), /*#__PURE__*/React.createElement("span", {
+    className: "m",
+    style: {
+      fontSize: 12,
+      color: "#7A7566"
+    }
+  }, s.claims.length, "/", s.slots, " filled"))))), /*#__PURE__*/React.createElement(Pinned, {
+    color: "amber"
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 14,
+      marginBottom: 12
+    }
+  }, "Latest announcement"), !latestAnnouncement ? /*#__PURE__*/React.createElement(Empty, {
+    label: "Nothing posted yet."
+  }) : /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 14,
+      fontWeight: 600
+    }
+  }, latestAnnouncement.title), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      color: "#5B6357",
+      marginTop: 6,
+      lineHeight: 1.5
+    }
+  }, latestAnnouncement.message)))), lowStock.length > 0 && /*#__PURE__*/React.createElement(Pinned, {
+    color: "brick"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement(AlertTriangle, {
+    size: 16,
+    color: "#B5453A"
+  }), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 14
+    }
+  }, "Running low")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, lowStock.map(i => /*#__PURE__*/React.createElement("span", {
+    key: i.id,
+    style: {
+      background: "#F7E4E1",
+      color: "#B5453A",
+      fontSize: 12,
+      fontWeight: 600,
+      padding: "5px 10px",
+      borderRadius: 999
+    }
+  }, i.name, " — ", i.stock, " ", i.unit, " left")))));
+}
+
+/* ─── Budget ─────────────────────────────────────────────────────────────── */
+function Budget({
+  data,
+  update
+}) {
+  const [showTx, setShowTx] = useState(false);
+  const [showLimit, setShowLimit] = useState(false);
+  const descRef = useRef(),
+    amtRef = useRef(),
+    catRef = useRef();
+  const [txType, setTxType] = useState("expense");
+  const limitCatRef = useRef(),
+    limitAmtRef = useRef();
+  const totals = useMemo(() => {
+    const income = data.transactions.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
+    const expense = data.transactions.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+    return {
+      income,
+      expense,
+      net: income - expense
+    };
+  }, [data.transactions]);
+  const chartData = useMemo(() => {
+    const sorted = [...data.transactions].sort((a, b) => a.date.localeCompare(b.date));
+    let bal = 0;
+    return sorted.map(t => {
+      bal += t.type === "income" ? t.amount : -t.amount;
+      return {
+        date: t.date.slice(5),
+        balance: Math.round(bal * 100) / 100
+      };
+    });
+  }, [data.transactions]);
+  const spentByCategory = useMemo(() => {
+    const map = {};
+    data.transactions.filter(t => t.type === "expense").forEach(t => {
+      map[t.category || "Other"] = (map[t.category || "Other"] || 0) + t.amount;
+    });
+    return map;
+  }, [data.transactions]);
+  const PIE_COLORS = ["#2F5D50", "#D98E3F", "#B5453A", "#5B6357", "#8FA998", "#C9A15E", "#7A5C4F", "#4E6B7A"];
+  const pieData = useMemo(() => Object.entries(spentByCategory).map(([name, value]) => ({
+    name,
+    value: Math.round(value * 100) / 100
+  })), [spentByCategory]);
+  function addTransaction() {
+    const desc = descRef.current.value.trim();
+    const amount = parseFloat(amtRef.current.value);
+    const category = catRef.current.value.trim() || "Other";
+    if (!desc || !amount) return;
+    update(d => ({
+      ...d,
+      transactions: [{
+        id: uid("tx"),
+        description: desc,
+        amount,
+        type: txType,
+        category,
+        date: todayISO()
+      }, ...d.transactions]
+    }));
+    descRef.current.value = "";
+    amtRef.current.value = "";
+    catRef.current.value = "";
+    setShowTx(false);
+  }
+  function addLimit() {
+    const category = limitCatRef.current.value.trim();
+    const amount = parseFloat(limitAmtRef.current.value);
+    if (!category || !amount) return;
+    update(d => ({
+      ...d,
+      limits: [...d.limits, {
+        id: uid("lim"),
+        category,
+        amount
+      }]
+    }));
+    limitCatRef.current.value = "";
+    limitAmtRef.current.value = "";
+    setShowLimit(false);
+  }
+  function removeTx(id) {
+    update(d => ({
+      ...d,
+      transactions: d.transactions.filter(t => t.id !== id)
+    }));
+  }
+  function removeLimit(id) {
+    update(d => ({
+      ...d,
+      limits: d.limits.filter(l => l.id !== id)
+    }));
+  }
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("h1", {
+    className: "d",
+    style: {
+      fontSize: 24,
+      fontWeight: 700
+    }
+  }, "Spending & goals"), /*#__PURE__*/React.createElement("button", {
+    className: "btn-primary",
+    onClick: () => setShowTx(true)
+  }, /*#__PURE__*/React.createElement(Plus, {
+    size: 15
+  }), " Add entry")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))",
+      gap: 14
+    }
+  }, /*#__PURE__*/React.createElement(Pinned, {
+    color: "forest"
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "#7A7566"
+    }
+  }, "Balance"), /*#__PURE__*/React.createElement("p", {
+    className: "m",
+    style: {
+      fontSize: 22,
+      fontWeight: 600
+    }
+  }, fmtMoney(totals.net))), /*#__PURE__*/React.createElement(Pinned, null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "#7A7566"
+    }
+  }, "Money in"), /*#__PURE__*/React.createElement("p", {
+    className: "m",
+    style: {
+      fontSize: 22,
+      fontWeight: 600,
+      color: "#2F5D50"
+    }
+  }, fmtMoney(totals.income))), /*#__PURE__*/React.createElement(Pinned, null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "#7A7566"
+    }
+  }, "Money out"), /*#__PURE__*/React.createElement("p", {
+    className: "m",
+    style: {
+      fontSize: 22,
+      fontWeight: 600,
+      color: "#B5453A"
+    }
+  }, fmtMoney(totals.expense)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1.3fr 1fr",
+      gap: 16
+    }
+  }, /*#__PURE__*/React.createElement(Pinned, null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 14,
+      marginBottom: 10
+    }
+  }, "Balance flow over time"), chartData.length < 2 ? /*#__PURE__*/React.createElement(Empty, {
+    label: "Add a couple entries to see the trend."
+  }) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(AreaFlow, {
+    data: chartData,
+    dataKey: "balance",
+    color: "#2F5D50",
+    height: 180
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      marginTop: 4
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 10,
+      color: "#A6A091"
+    }
+  }, chartData[0].date), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 10,
+      color: "#A6A091"
+    }
+  }, chartData[chartData.length - 1].date)))), /*#__PURE__*/React.createElement(Pinned, {
+    color: "amber"
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 14,
+      marginBottom: 10
+    }
+  }, "Where it's going"), pieData.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+    label: "Add expense entries to see the breakdown."
+  }) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "center"
+    }
+  }, /*#__PURE__*/React.createElement(Donut, {
+    data: pieData,
+    colors: PIE_COLORS,
+    size: 170,
+    thickness: 24
+  })), pieData.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: "6px 12px",
+      marginTop: 10,
+      justifyContent: "center"
+    }
+  }, pieData.map((p, i) => /*#__PURE__*/React.createElement("span", {
+    key: i,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 5,
+      fontSize: 11,
+      color: "#5B6357"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 8,
+      height: 8,
+      borderRadius: "50%",
+      background: PIE_COLORS[i % PIE_COLORS.length]
+    }
+  }), p.name, " · ", fmtMoney(p.value)))))), /*#__PURE__*/React.createElement(Pinned, {
+    color: "amber"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 14
+    }
+  }, "Spending limits by category"), /*#__PURE__*/React.createElement("button", {
+    className: "btn-ghost",
+    onClick: () => setShowLimit(true)
+  }, /*#__PURE__*/React.createElement(Plus, {
+    size: 13
+  }), " Add limit")), data.limits.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+    label: "No limits set. Add one to track spending against a category cap."
+  }) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 12
+    }
+  }, data.limits.map(l => {
+    const spent = spentByCategory[l.category] || 0;
+    const pct = Math.min(100, spent / l.amount * 100);
+    return /*#__PURE__*/React.createElement("div", {
+      key: l.id
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        fontSize: 12,
+        marginBottom: 4
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontWeight: 600
+      }
+    }, l.category), /*#__PURE__*/React.createElement("span", {
+      className: "m",
+      style: {
+        color: "#7A7566"
+      }
+    }, fmtMoney(spent), " / ", fmtMoney(l.amount)), /*#__PURE__*/React.createElement("button", {
+      onClick: () => removeLimit(l.id),
+      style: {
+        background: "none",
+        border: "none"
+      }
+    }, /*#__PURE__*/React.createElement(Trash2, {
+      size: 13,
+      color: "#A6A091"
+    }))), /*#__PURE__*/React.createElement("div", {
+      style: {
+        height: 7,
+        background: "#F0ECE1",
+        borderRadius: 999,
+        overflow: "hidden"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        height: "100%",
+        width: `${pct}%`,
+        background: pct >= 100 ? "#B5453A" : pct >= 75 ? "#D98E3F" : "#2F5D50"
+      }
+    })));
+  }))), /*#__PURE__*/React.createElement(Pinned, null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 14,
+      marginBottom: 10
+    }
+  }, "Recent entries"), data.transactions.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+    label: "No entries yet."
+  }) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column"
+    }
+  }, data.transactions.map(t => /*#__PURE__*/React.createElement("div", {
+    key: t.id,
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: "9px 0",
+      borderBottom: "1px solid #F0ECE1"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      fontWeight: 600
+    }
+  }, t.description), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "#A6A091"
+    }
+  }, fmtDate(t.date), " · ", t.category)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "m",
+    style: {
+      fontSize: 13,
+      fontWeight: 600,
+      color: t.type === "income" ? "#2F5D50" : "#B5453A"
+    }
+  }, t.type === "income" ? "+" : "-", fmtMoney(t.amount)), /*#__PURE__*/React.createElement("button", {
+    onClick: () => removeTx(t.id),
+    style: {
+      background: "none",
+      border: "none"
+    }
+  }, /*#__PURE__*/React.createElement(Trash2, {
+    size: 13,
+    color: "#A6A091"
+  }))))))), showTx && /*#__PURE__*/React.createElement(Modal, {
+    title: "Add entry",
+    onClose: () => setShowTx(false)
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    className: txType === "expense" ? "btn-primary" : "btn-ghost",
+    style: {
+      flex: 1,
+      justifyContent: "center"
+    },
+    onClick: () => setTxType("expense")
+  }, "Money out"), /*#__PURE__*/React.createElement("button", {
+    className: txType === "income" ? "btn-primary" : "btn-ghost",
+    style: {
+      flex: 1,
+      justifyContent: "center"
+    },
+    onClick: () => setTxType("income")
+  }, "Money in")), /*#__PURE__*/React.createElement("input", {
+    ref: descRef,
+    placeholder: "What's it for?",
+    className: "field",
+    style: {
+      marginBottom: 10
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    ref: amtRef,
+    type: "number",
+    placeholder: "Amount",
+    className: "field",
+    style: {
+      marginBottom: 10
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    ref: catRef,
+    placeholder: "Category (e.g. Supplies, Grant, Fundraiser)",
+    className: "field",
+    style: {
+      marginBottom: 14
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "btn-primary",
+    style: {
+      width: "100%",
+      justifyContent: "center"
+    },
+    onClick: addTransaction
+  }, "Add entry")), showLimit && /*#__PURE__*/React.createElement(Modal, {
+    title: "Add spending limit",
+    onClose: () => setShowLimit(false)
+  }, /*#__PURE__*/React.createElement("input", {
+    ref: limitCatRef,
+    placeholder: "Category",
+    className: "field",
+    style: {
+      marginBottom: 10
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    ref: limitAmtRef,
+    type: "number",
+    placeholder: "Limit amount",
+    className: "field",
+    style: {
+      marginBottom: 14
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "btn-primary",
+    style: {
+      width: "100%",
+      justifyContent: "center"
+    },
+    onClick: addLimit
+  }, "Add limit")));
+}
+
+/* ─── Scheduling ─────────────────────────────────────────────────────────── */
+function Schedule({
+  data,
+  update
+}) {
+  const [showShift, setShowShift] = useState(false);
+  const [showMember, setShowMember] = useState(false);
+  const titleRef = useRef(),
+    dateRef = useRef(),
+    timeRef = useRef(),
+    slotsRef = useRef();
+  const memberNameRef = useRef();
+  const reliability = useMemo(() => {
+    const stats = {};
+    data.members.forEach(m => {
+      stats[m.id] = {
+        attended: 0,
+        noshow: 0
+      };
+    });
+    data.shifts.forEach(s => s.claims.forEach(c => {
+      if (!stats[c.memberId]) stats[c.memberId] = {
+        attended: 0,
+        noshow: 0
+      };
+      if (c.status === "attended") stats[c.memberId].attended++;
+      if (c.status === "noshow") stats[c.memberId].noshow++;
+    }));
+    return stats;
+  }, [data.shifts, data.members]);
+  function addShift() {
+    const title = titleRef.current.value.trim();
+    const date = dateRef.current.value;
+    const time = timeRef.current.value.trim();
+    const slots = parseInt(slotsRef.current.value) || 1;
+    if (!title || !date) return;
+    update(d => ({
+      ...d,
+      shifts: [...d.shifts, {
+        id: uid("shift"),
+        title,
+        date,
+        time,
+        slots,
+        claims: []
+      }]
+    }));
+    titleRef.current.value = "";
+    dateRef.current.value = "";
+    timeRef.current.value = "";
+    slotsRef.current.value = "";
+    setShowShift(false);
+  }
+  function addMember() {
+    const name = memberNameRef.current.value.trim();
+    if (!name) return;
+    update(d => ({
+      ...d,
+      members: [...d.members, {
+        id: uid("mem"),
+        name
+      }]
+    }));
+    memberNameRef.current.value = "";
+    setShowMember(false);
+  }
+  function claim(shiftId, memberId) {
+    update(d => ({
+      ...d,
+      shifts: d.shifts.map(s => s.id === shiftId ? {
+        ...s,
+        claims: [...s.claims, {
+          memberId,
+          status: "claimed"
+        }]
+      } : s)
+    }));
+  }
+  function unclaim(shiftId, memberId) {
+    update(d => ({
+      ...d,
+      shifts: d.shifts.map(s => s.id === shiftId ? {
+        ...s,
+        claims: s.claims.filter(c => c.memberId !== memberId)
+      } : s)
+    }));
+  }
+  function markStatus(shiftId, memberId, status) {
+    update(d => ({
+      ...d,
+      shifts: d.shifts.map(s => s.id === shiftId ? {
+        ...s,
+        claims: s.claims.map(c => c.memberId === memberId ? {
+          ...c,
+          status
+        } : c)
+      } : s)
+    }));
+  }
+  function removeShift(id) {
+    update(d => ({
+      ...d,
+      shifts: d.shifts.filter(s => s.id !== id)
+    }));
+  }
+  const sortedShifts = [...data.shifts].sort((a, b) => a.date.localeCompare(b.date));
+  const nameOf = id => data.members.find(m => m.id === id)?.name || "Someone";
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("h1", {
+    className: "d",
+    style: {
+      fontSize: 24,
+      fontWeight: 700
+    }
+  }, "Scheduling"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn-ghost",
+    onClick: () => setShowMember(true)
+  }, /*#__PURE__*/React.createElement(Users, {
+    size: 14
+  }), " Add person"), /*#__PURE__*/React.createElement("button", {
+    className: "btn-primary",
+    onClick: () => setShowShift(true)
+  }, /*#__PURE__*/React.createElement(Plus, {
+    size: 15
+  }), " Post shift"))), data.members.length === 0 && /*#__PURE__*/React.createElement(Pinned, {
+    color: "amber"
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13
+    }
+  }, "Add the people on your team first (staff or volunteers) so they can claim shifts.")), sortedShifts.length === 0 ? /*#__PURE__*/React.createElement(Pinned, null, /*#__PURE__*/React.createElement(Empty, {
+    label: "No shifts posted yet."
+  })) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 12
+    }
+  }, sortedShifts.map(s => /*#__PURE__*/React.createElement(Pinned, {
+    key: s.id,
+    color: s.claims.length >= s.slots ? "forest" : "amber"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 15
+    }
+  }, s.title), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "#7A7566"
+    }
+  }, fmtDate(s.date), s.time ? ` · ${s.time}` : "", " · ", s.claims.length, "/", s.slots, " filled")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => removeShift(s.id),
+    style: {
+      background: "none",
+      border: "none"
+    }
+  }, /*#__PURE__*/React.createElement(Trash2, {
+    size: 14,
+    color: "#A6A091"
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 12,
+      display: "flex",
+      flexDirection: "column",
+      gap: 6
+    }
+  }, s.claims.map(c => /*#__PURE__*/React.createElement("div", {
+    key: c.memberId,
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      fontSize: 13,
+      background: "#F7F4EC",
+      borderRadius: 8,
+      padding: "6px 10px"
+    }
+  }, /*#__PURE__*/React.createElement("span", null, nameOf(c.memberId)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6,
+      alignItems: "center"
+    }
+  }, c.status === "claimed" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
+    onClick: () => markStatus(s.id, c.memberId, "attended"),
+    className: "btn-ghost",
+    style: {
+      padding: "3px 8px",
+      fontSize: 11
+    }
+  }, "Showed up"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => markStatus(s.id, c.memberId, "noshow"),
+    className: "btn-ghost",
+    style: {
+      padding: "3px 8px",
+      fontSize: 11,
+      color: "#B5453A"
+    }
+  }, "No-show")) : /*#__PURE__*/React.createElement("span", {
+    className: "m",
+    style: {
+      fontSize: 11,
+      fontWeight: 600,
+      color: c.status === "attended" ? "#2F5D50" : "#B5453A"
+    }
+  }, c.status === "attended" ? "Attended" : "No-show"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => unclaim(s.id, c.memberId),
+    style: {
+      background: "none",
+      border: "none"
+    }
+  }, /*#__PURE__*/React.createElement(X, {
+    size: 12,
+    color: "#A6A091"
+  }))))), s.claims.length < s.slots && data.members.filter(m => !s.claims.some(c => c.memberId === m.id)).length > 0 && /*#__PURE__*/React.createElement("select", {
+    className: "field",
+    style: {
+      fontSize: 12,
+      padding: "6px 10px"
+    },
+    value: "",
+    onChange: e => {
+      if (e.target.value) claim(s.id, e.target.value);
+    }
+  }, /*#__PURE__*/React.createElement("option", {
+    value: ""
+  }, "+ Claim this shift…"), data.members.filter(m => !s.claims.some(c => c.memberId === m.id)).map(m => /*#__PURE__*/React.createElement("option", {
+    key: m.id,
+    value: m.id
+  }, m.name))))))), data.members.length > 0 && /*#__PURE__*/React.createElement(Pinned, null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 14,
+      marginBottom: 10
+    }
+  }, "Reliability"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 8
+    }
+  }, data.members.map(m => {
+    const r = reliability[m.id] || {
+      attended: 0,
+      noshow: 0
+    };
+    const total = r.attended + r.noshow;
+    const pct = total ? Math.round(r.attended / total * 100) : null;
+    return /*#__PURE__*/React.createElement("div", {
+      key: m.id,
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        fontSize: 13
+      }
+    }, /*#__PURE__*/React.createElement("span", null, m.name), /*#__PURE__*/React.createElement("span", {
+      className: "m",
+      style: {
+        color: pct === null ? "#A6A091" : pct >= 80 ? "#2F5D50" : "#B5453A"
+      }
+    }, pct === null ? "No history yet" : `${pct}% attended (${total} shifts)`));
+  }))), showShift && /*#__PURE__*/React.createElement(Modal, {
+    title: "Post a shift",
+    onClose: () => setShowShift(false)
+  }, /*#__PURE__*/React.createElement("input", {
+    ref: titleRef,
+    placeholder: "Shift title (e.g. Saturday pantry stocking)",
+    className: "field",
+    style: {
+      marginBottom: 10
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    ref: dateRef,
+    type: "date",
+    className: "field",
+    style: {
+      marginBottom: 10
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    ref: timeRef,
+    placeholder: "Time (e.g. 9am–12pm)",
+    className: "field",
+    style: {
+      marginBottom: 10
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    ref: slotsRef,
+    type: "number",
+    placeholder: "People needed",
+    defaultValue: 1,
+    className: "field",
+    style: {
+      marginBottom: 14
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "btn-primary",
+    style: {
+      width: "100%",
+      justifyContent: "center"
+    },
+    onClick: addShift
+  }, "Post shift")), showMember && /*#__PURE__*/React.createElement(Modal, {
+    title: "Add a person",
+    onClose: () => setShowMember(false)
+  }, /*#__PURE__*/React.createElement("input", {
+    ref: memberNameRef,
+    placeholder: "Name",
+    className: "field",
+    style: {
+      marginBottom: 14
+    },
+    onKeyDown: e => e.key === "Enter" && addMember()
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "btn-primary",
+    style: {
+      width: "100%",
+      justifyContent: "center"
+    },
+    onClick: addMember
+  }, "Add")));
+}
+
+/* ─── Announcements ──────────────────────────────────────────────────────── */
+function Announcements({
+  data,
+  update
+}) {
+  const [show, setShow] = useState(false);
+  const titleRef = useRef(),
+    msgRef = useRef();
+  const [urgent, setUrgent] = useState(false);
+  function post() {
+    const title = titleRef.current.value.trim();
+    const message = msgRef.current.value.trim();
+    if (!title || !message) return;
+    update(d => ({
+      ...d,
+      announcements: [{
+        id: uid("ann"),
+        title,
+        message,
+        urgent,
+        date: new Date().toISOString()
+      }, ...d.announcements]
+    }));
+    titleRef.current.value = "";
+    msgRef.current.value = "";
+    setUrgent(false);
+    setShow(false);
+  }
+  function remove(id) {
+    update(d => ({
+      ...d,
+      announcements: d.announcements.filter(a => a.id !== id)
+    }));
+  }
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("h1", {
+    className: "d",
+    style: {
+      fontSize: 24,
+      fontWeight: 700
+    }
+  }, "Announcements"), /*#__PURE__*/React.createElement("button", {
+    className: "btn-primary",
+    onClick: () => setShow(true)
+  }, /*#__PURE__*/React.createElement(Plus, {
+    size: 15
+  }), " Post")), data.announcements.length === 0 ? /*#__PURE__*/React.createElement(Pinned, null, /*#__PURE__*/React.createElement(Empty, {
+    label: 'Nothing posted yet — this is where "need 3 more volunteers Saturday" goes instead of a group text.'
+  })) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 12
+    }
+  }, data.announcements.map(a => /*#__PURE__*/React.createElement(Pinned, {
+    key: a.id,
+    color: a.urgent ? "brick" : "amber"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, a.urgent && /*#__PURE__*/React.createElement("span", {
+    style: {
+      background: "#F7E4E1",
+      color: "#B5453A",
+      fontSize: 10,
+      fontWeight: 700,
+      padding: "2px 7px",
+      borderRadius: 999
+    }
+  }, "URGENT"), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 15
+    }
+  }, a.title)), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      color: "#5B6357",
+      marginTop: 6,
+      lineHeight: 1.5
+    }
+  }, a.message), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "#A6A091",
+      marginTop: 8
+    }
+  }, new Date(a.date).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  }))), /*#__PURE__*/React.createElement("button", {
+    onClick: () => remove(a.id),
+    style: {
+      background: "none",
+      border: "none"
+    }
+  }, /*#__PURE__*/React.createElement(Trash2, {
+    size: 14,
+    color: "#A6A091"
+  })))))), show && /*#__PURE__*/React.createElement(Modal, {
+    title: "Post an announcement",
+    onClose: () => setShow(false)
+  }, /*#__PURE__*/React.createElement("input", {
+    ref: titleRef,
+    placeholder: "Title",
+    className: "field",
+    style: {
+      marginBottom: 10
+    }
+  }), /*#__PURE__*/React.createElement("textarea", {
+    ref: msgRef,
+    placeholder: "Message",
+    rows: 4,
+    className: "field",
+    style: {
+      marginBottom: 10,
+      resize: "vertical"
+    }
+  }), /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      fontSize: 13,
+      marginBottom: 14,
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    checked: urgent,
+    onChange: e => setUrgent(e.target.checked)
+  }), " Mark as urgent"), /*#__PURE__*/React.createElement("button", {
+    className: "btn-primary",
+    style: {
+      width: "100%",
+      justifyContent: "center"
+    },
+    onClick: post
+  }, "Post")));
+}
+
+/* ─── Inventory ──────────────────────────────────────────────────────────── */
+function Inventory({
+  data,
+  update
+}) {
+  const [show, setShow] = useState(false);
+  const nameRef = useRef(),
+    unitRef = useRef(),
+    stockRef = useRef(),
+    thresholdRef = useRef();
+  function addItem() {
+    const name = nameRef.current.value.trim();
+    const unit = unitRef.current.value.trim() || "units";
+    const stock = parseFloat(stockRef.current.value) || 0;
+    const lowThreshold = parseFloat(thresholdRef.current.value) || 0;
+    if (!name) return;
+    update(d => ({
+      ...d,
+      inventory: [...d.inventory, {
+        id: uid("inv"),
+        name,
+        unit,
+        stock,
+        lowThreshold,
+        log: []
+      }]
+    }));
+    nameRef.current.value = "";
+    unitRef.current.value = "";
+    stockRef.current.value = "";
+    thresholdRef.current.value = "";
+    setShow(false);
+  }
+  function adjust(id, delta) {
+    update(d => ({
+      ...d,
+      inventory: d.inventory.map(i => i.id === id ? {
+        ...i,
+        stock: Math.max(0, i.stock + delta),
+        log: [{
+          delta,
+          date: new Date().toISOString()
+        }, ...i.log].slice(0, 20)
+      } : i)
+    }));
+  }
+  function removeItem(id) {
+    update(d => ({
+      ...d,
+      inventory: d.inventory.filter(i => i.id !== id)
+    }));
+  }
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("h1", {
+    className: "d",
+    style: {
+      fontSize: 24,
+      fontWeight: 700
+    }
+  }, "Inventory"), /*#__PURE__*/React.createElement("button", {
+    className: "btn-primary",
+    onClick: () => setShow(true)
+  }, /*#__PURE__*/React.createElement(Plus, {
+    size: 15
+  }), " Add item")), data.inventory.length === 0 ? /*#__PURE__*/React.createElement(Pinned, null, /*#__PURE__*/React.createElement(Empty, {
+    label: "No items tracked yet."
+  })) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))",
+      gap: 14
+    }
+  }, data.inventory.map(i => {
+    const low = i.stock <= i.lowThreshold;
+    return /*#__PURE__*/React.createElement(Pinned, {
+      key: i.id,
+      color: low ? "brick" : "forest"
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "flex-start"
+      }
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
+      style: {
+        fontWeight: 700,
+        fontSize: 15
+      }
+    }, i.name), low && /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 10,
+        fontWeight: 700,
+        color: "#B5453A"
+      }
+    }, "LOW STOCK")), /*#__PURE__*/React.createElement("button", {
+      onClick: () => removeItem(i.id),
+      style: {
+        background: "none",
+        border: "none"
+      }
+    }, /*#__PURE__*/React.createElement(Trash2, {
+      size: 14,
+      color: "#A6A091"
+    }))), /*#__PURE__*/React.createElement("p", {
+      className: "m",
+      style: {
+        fontSize: 24,
+        fontWeight: 600,
+        margin: "10px 0"
+      }
+    }, i.stock, " ", /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 13,
+        color: "#7A7566",
+        fontWeight: 500
+      }
+    }, i.unit)), /*#__PURE__*/React.createElement("p", {
+      style: {
+        fontSize: 11,
+        color: "#A6A091",
+        marginBottom: 10
+      }
+    }, "Flag below ", i.lowThreshold, " ", i.unit), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 8
+      }
+    }, /*#__PURE__*/React.createElement("button", {
+      className: "btn-ghost",
+      style: {
+        flex: 1,
+        justifyContent: "center"
+      },
+      onClick: () => adjust(i.id, -1)
+    }, "− Take out"), /*#__PURE__*/React.createElement("button", {
+      className: "btn-ghost",
+      style: {
+        flex: 1,
+        justifyContent: "center"
+      },
+      onClick: () => adjust(i.id, 1)
+    }, "+ Bring in")));
+  })), show && /*#__PURE__*/React.createElement(Modal, {
+    title: "Add inventory item",
+    onClose: () => setShow(false)
+  }, /*#__PURE__*/React.createElement("input", {
+    ref: nameRef,
+    placeholder: "Item name",
+    className: "field",
+    style: {
+      marginBottom: 10
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    ref: unitRef,
+    placeholder: "Unit (e.g. boxes, lbs, cans)",
+    className: "field",
+    style: {
+      marginBottom: 10
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    ref: stockRef,
+    type: "number",
+    placeholder: "Current stock",
+    className: "field",
+    style: {
+      marginBottom: 10
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    ref: thresholdRef,
+    type: "number",
+    placeholder: "Flag as low when at or below…",
+    className: "field",
+    style: {
+      marginBottom: 14
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "btn-primary",
+    style: {
+      width: "100%",
+      justifyContent: "center"
+    },
+    onClick: addItem
+  }, "Add item")));
+}
+
+/* ─── Settings ───────────────────────────────────────────────────────────── */
+function SettingsView({
+  user,
+  org,
+  setOrg,
+  groupCode,
+  onSignOut
+}) {
+  const nameRef = useRef();
+  const [copied, setCopied] = useState(false);
+  function copyCode() {
+    try {
+      navigator.clipboard?.writeText(groupCode);
+    } catch (_) {}
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  }
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 14,
+      maxWidth: 480
+    }
+  }, /*#__PURE__*/React.createElement("h1", {
+    className: "d",
+    style: {
+      fontSize: 24,
+      fontWeight: 700
+    }
+  }, "Settings"), /*#__PURE__*/React.createElement(Pinned, {
+    color: "forest"
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 14,
+      marginBottom: 10
+    }
+  }, "Your profile"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 6
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "#A6A091"
+    }
+  }, "Name"), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 14,
+      fontWeight: 600
+    }
+  }, user.name)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "#A6A091"
+    }
+  }, "Account status"), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 14,
+      fontWeight: 600,
+      color: user.guest ? "#D98E3F" : "#2F5D50"
+    }
+  }, user.guest ? "Guest session — not saved" : "Signed in")), !user.guest && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "#A6A091"
+    }
+  }, "Email"), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      color: "#5B6357"
+    }
+  }, user.email)))), /*#__PURE__*/React.createElement(Pinned, null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontWeight: 700,
+      fontSize: 14,
+      marginBottom: 10
+    }
+  }, "Organization"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "#A6A091",
+      marginBottom: 4
+    }
+  }, "Name"), /*#__PURE__*/React.createElement("input", {
+    ref: nameRef,
+    defaultValue: org.name,
+    className: "field",
+    onBlur: e => setOrg({
+      ...org,
+      name: e.target.value || org.name
+    })
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "#A6A091",
+      marginBottom: 4
+    }
+  }, "Type"), /*#__PURE__*/React.createElement("select", {
+    className: "field",
+    value: org.type,
+    onChange: e => setOrg({
+      ...org,
+      type: e.target.value
+    })
+  }, ORG_TYPES.map(t => /*#__PURE__*/React.createElement("option", {
+    key: t.id,
+    value: t.id
+  }, t.label)))), groupCode ? /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "#A6A091",
+      marginBottom: 4
+    }
+  }, "Group code — share this so others can join ", org.name), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "m",
+    style: {
+      flex: 1,
+      background: "#F7F4EC",
+      border: "1px solid #E4DFD3",
+      borderRadius: 9,
+      padding: "10px 12px",
+      fontWeight: 700,
+      letterSpacing: 3,
+      fontSize: 15
+    }
+  }, groupCode), /*#__PURE__*/React.createElement("button", {
+    className: "btn-ghost",
+    onClick: copyCode
+  }, copied ? /*#__PURE__*/React.createElement(Check, {
+    size: 14,
+    color: "#2F5D50"
+  }) : /*#__PURE__*/React.createElement(Copy, {
+    size: 14
+  }), " ", copied ? "Copied" : "Copy"))) : /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "#A6A091"
+    }
+  }, "Guest sessions don't have a group code — create an account to get one.")), /*#__PURE__*/React.createElement("button", {
+    className: "btn-ghost",
+    style: {
+      justifyContent: "center"
+    },
+    onClick: onSignOut
+  }, /*#__PURE__*/React.createElement(LogOut, {
+    size: 14
+  }), " ", user.guest ? "Exit guest mode" : "Sign out"));
+}
+
+/* ─── Shared modal ───────────────────────────────────────────────────────── */
+function Modal({
+  title,
+  onClose,
+  children
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      inset: 0,
+      background: "rgba(33,40,31,.4)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 20,
+      zIndex: 50
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "card",
+    style: {
+      padding: 22,
+      width: "100%",
+      maxWidth: 400
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("p", {
+    className: "d",
+    style: {
+      fontWeight: 700,
+      fontSize: 17
+    }
+  }, title), /*#__PURE__*/React.createElement("button", {
+    onClick: onClose,
+    style: {
+      background: "none",
+      border: "none"
+    }
+  }, /*#__PURE__*/React.createElement(X, {
+    size: 18
+  }))), children));
+}
+
+/* ─── App shell ──────────────────────────────────────────────────────────── */
+const TABS = [{
+  id: "dashboard",
+  label: "Board",
+  icon: LayoutGrid
+}, {
+  id: "budget",
+  label: "Spending",
+  icon: Wallet
+}, {
+  id: "schedule",
+  label: "Scheduling",
+  icon: CalendarDays
+}, {
+  id: "announcements",
+  label: "Announcements",
+  icon: Megaphone
+}, {
+  id: "inventory",
+  label: "Inventory",
+  icon: Boxes
+}, {
+  id: "settings",
+  label: "Settings",
+  icon: SettingsIcon
+}];
+function App() {
+  const [booting, setBooting] = useState(true);
+  const [user, setUser] = useState(null);
+  const [groupCode, setGroupCode] = useState(null);
+  const [org, setOrgState] = useState({
+    name: "My Organization",
+    type: "nonprofit"
+  });
+  const [data, setData] = useState(emptyOrgData());
+  const [tab, setTab] = useState("dashboard");
+  const saveTimer = useRef(null);
+  useEffect(() => {
+    (async () => {
+      try {
+        const result = await apiMe();
+        if (result?.user && result?.group) applySession(result.user, result.group);
+      } catch (_) {} finally {
+        setBooting(false);
+      }
+    })();
+  }, []);
+  function applySession(acct, group) {
+    setUser(acct);
+    setGroupCode(group.code);
+    setOrgState({
+      name: group.name,
+      type: group.type
+    });
+    setData({
+      ...emptyOrgData(),
+      ...(group.data || {})
+    });
+  }
+  function persistOrg(nextOrg) {
+    if (!user || user.guest) return;
+    apiUpdateOrg(nextOrg);
+  }
+  function persistData(nextData) {
+    if (!user || user.guest) return;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      apiUpdateData(nextData);
+    }, 600);
+  }
+  function updateData(fn) {
+    setData(prev => {
+      const next = fn(prev);
+      persistData(next);
+      return next;
+    });
+  }
+  function setOrg(nextOrg) {
+    setOrgState(nextOrg);
+    persistOrg(nextOrg);
+  }
+  function handleAuthSuccess(acct, group) {
+    applySession(acct, group);
+  }
+  async function signOut() {
+    if (!user?.guest) await apiLogout();
+    setUser(null);
+    setGroupCode(null);
+    setTab("dashboard");
+  }
+  if (booting) {
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        minHeight: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "#FAF6EF"
+      }
+    }, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement(Loader2, {
+      size: 22,
+      color: "#2F5D50",
+      className: "spin"
+    }));
+  }
+  if (!user) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement(AuthGate, {
+    onSuccess: handleAuthSuccess
+  }));
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      minHeight: "100vh",
+      background: "#FAF6EF"
+    }
+  }, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement("div", {
+    style: {
+      borderBottom: "1px solid #E4DFD3",
+      padding: "14px 24px 0",
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 26,
+      height: 26,
+      borderRadius: 7,
+      background: "#D98E3F",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, /*#__PURE__*/React.createElement(Pin, {
+    size: 14,
+    color: "#21281F"
+  })), /*#__PURE__*/React.createElement("span", {
+    className: "d",
+    style: {
+      fontWeight: 700,
+      fontSize: 16
+    }
+  }, "Rally")), /*#__PURE__*/React.createElement("nav", {
+    style: {
+      display: "flex",
+      gap: 4
+    }
+  }, TABS.map(t => {
+    const Icon = t.icon;
+    return /*#__PURE__*/React.createElement("button", {
+      key: t.id,
+      className: `tab ${tab === t.id ? "active" : ""}`,
+      onClick: () => setTab(t.id)
+    }, /*#__PURE__*/React.createElement(Icon, {
+      size: 14
+    }), " ", t.label);
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 1000,
+      margin: "0 auto",
+      padding: "26px 24px 60px"
+    }
+  }, tab === "dashboard" && /*#__PURE__*/React.createElement(Dashboard, {
+    data: data,
+    org: org,
+    setTab: setTab
+  }), tab === "budget" && /*#__PURE__*/React.createElement(Budget, {
+    data: data,
+    update: updateData
+  }), tab === "schedule" && /*#__PURE__*/React.createElement(Schedule, {
+    data: data,
+    update: updateData
+  }), tab === "announcements" && /*#__PURE__*/React.createElement(Announcements, {
+    data: data,
+    update: updateData
+  }), tab === "inventory" && /*#__PURE__*/React.createElement(Inventory, {
+    data: data,
+    update: updateData
+  }), tab === "settings" && /*#__PURE__*/React.createElement(SettingsView, {
+    user: user,
+    org: org,
+    setOrg: setOrg,
+    groupCode: groupCode,
+    onSignOut: signOut
+  })));
+}
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(/*#__PURE__*/React.createElement(App, null));
+</script>
+</body>
+</html>
