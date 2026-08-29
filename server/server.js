@@ -196,7 +196,20 @@ app.patch("/api/data", requireAuth, async (req, res) => {
 
 // Internal — not linked anywhere in the UI, just useful for you to sanity-check counts.
 app.get("/api/_internal/counts", async (req, res) => {
-  res.json({ accounts: await db.accountCount(), groups: await db.groupCount() });
+  const codes = await db.allGroupCodes();
+  const groups = await Promise.all(codes.map((c) => db.getGroup(c)));
+
+  const byType = groups.reduce((acc, g) => {
+    const type = g.type || "unknown";
+    acc[type] = (acc[type] || 0) + 1;
+    return acc;
+  }, {});
+
+  res.json({
+    accounts: await db.accountCount(),
+    groups: await db.groupCount(),
+    groupsByType: byType,
+  });
 });
 
 app.get("*", (req, res) => {
