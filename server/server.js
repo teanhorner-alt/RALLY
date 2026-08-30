@@ -205,10 +205,21 @@ app.get("/api/_internal/counts", async (req, res) => {
     return acc;
   }, {});
 
+  const totals = groups.reduce((acc, g) => {
+    const d = g.data || {};
+    acc.transactions += (d.transactions || []).length;
+    acc.budgets += (d.limits || []).length;
+    acc.shifts += (d.shifts || []).length;
+    acc.announcements += (d.announcements || []).length;
+    acc.inventory += (d.inventory || []).length;
+    return acc;
+  }, { transactions: 0, budgets: 0, shifts: 0, announcements: 0, inventory: 0 });
+
   res.json({
     accounts: await db.accountCount(),
     groups: await db.groupCount(),
     groupsByType: byType,
+    ...totals,
   });
 });
 
